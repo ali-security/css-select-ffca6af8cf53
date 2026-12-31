@@ -1,6 +1,6 @@
 import { parse, Selector, SelectorType } from "css-what";
 import boolbase from "boolbase";
-import sortRules, { isTraversal } from "./sort.js";
+import sortRules, { getProcedure, isTraversal } from "./sort.js";
 import { compileGeneralSelector } from "./general.js";
 import {
     ensureIsTag,
@@ -43,6 +43,30 @@ function includesScopePseudo(t: InternalSelector): boolean {
         (t.name === "scope" ||
             (Array.isArray(t.data) &&
                 t.data.some((data) => data.some(includesScopePseudo))))
+    );
+}
+
+/**
+ * Check whether a token may read the query context: `:scope`, also when it
+ * is nested or hidden behind a user-defined alias.
+ *
+ * @param t Selector token under inspection.
+ * @param pseudos User-defined pseudo-classes, which may be aliases.
+ */
+function canReadContext<Node, ElementNode extends Node>(
+    t: InternalSelector,
+    pseudos: InternalOptions<Node, ElementNode>["pseudos"]
+): boolean {
+    return (
+        t.type === SelectorType.Pseudo &&
+        (t.name === "scope" ||
+            (!!pseudos &&
+                Object.prototype.hasOwnProperty.call(pseudos, t.name) &&
+                typeof pseudos[t.name] === "string") ||
+            (Array.isArray(t.data) &&
+                t.data.some((data) =>
+                    data.some((token) => canReadContext(token, pseudos))
+                )))
     );
 }
 
@@ -153,19 +177,37 @@ function compileRules<Node, ElementNode extends Node>(
     options: InternalOptions<Node, ElementNode>,
     context?: Node[]
 ): CompiledQuery<ElementNode> {
-    return rules.reduce<CompiledQuery<ElementNode>>(
-        (previous, rule) =>
-            previous === boolbase.falseFunc
-                ? boolbase.falseFunc
-                : compileGeneralSelector(
-                      previous,
-                      rule,
-                      options,
-                      context,
-                      compileToken
-                  ),
-        options.rootFunc ?? boolbase.trueFunc
-    );
+    const isContextDependent =
+        !!context &&
+        rules.some((rule) => canReadContext(rule, options.pseudos));
+
+    let next: CompiledQuery<ElementNode> =
+        options.rootFunc ?? boolbase.trueFunc;
+    let hasExpensiveSubselector = false;
+    let hasTraversal = false;
+
+    for (const rule of rules) {
+        if (next === boolbase.falseFunc) break;
+
+        next = compileGeneralSelector(
+            next,
+            rule,
+            options,
+            context,
+            compileToken,
+            hasExpensiveSubselector,
+            hasTraversal,
+            isContextDependent
+        );
+
+        hasTraversal ||= isTraversal(rule);
+
+        if (getProcedure(rule) === 0) {
+            hasExpensiveSubselector = true;
+        }
+    }
+
+    return next;
 }
 
 function reduceRules<Node, ElementNode extends Node>(

@@ -45,7 +45,7 @@ export default function sortByProcedure(arr: InternalSelector[]): void {
     }
 }
 
-function getProcedure(token: InternalSelector): number {
+export function getProcedure(token: InternalSelector): number {
     let proc = procedure.get(token.type) ?? -1;
 
     if (token.type === SelectorType.Attribute) {

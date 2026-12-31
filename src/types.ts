@@ -185,6 +185,15 @@ export interface InternalOptions<Node, ElementNode extends Node>
     extends Options<Node, ElementNode> {
     adapter: Adapter<Node, ElementNode>;
     equals: (a: Node, b: Node) => boolean;
+    /**
+     * Whether sibling combinators may cache the results of the selector to
+     * their left. Unlike `cacheResults`, this stays enabled in sub-selectors
+     * (eg. `:is`, `:not` and `:has`); it is only disabled if the user passed
+     * `cacheResults: false`.
+     *
+     * Internal; not part of the public `Options`.
+     */
+    cacheSiblings?: boolean;
 }
 
 export interface CompiledQuery<ElementNode> {

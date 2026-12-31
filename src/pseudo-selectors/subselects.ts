@@ -48,6 +48,12 @@ function copyOptions<Node, ElementNode extends Node>(
         lowerCaseTags: !!options.lowerCaseTags,
         quirksMode: !!options.quirksMode,
         cacheResults: !!options.cacheResults,
+        /*
+         * The sibling cache tracks the context it depends on, so unlike the
+         * caches covered by `cacheResults` it is safe to use in sub-selectors.
+         * Keep it enabled unless the user passed `cacheResults: false`.
+         */
+        cacheSiblings: options.cacheSiblings ?? options.cacheResults !== false,
         pseudos: options.pseudos,
         adapter: options.adapter,
         equals: options.equals,
